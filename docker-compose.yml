@@ -1,0 +1,49 @@
+version: "3.8"
+
+services:
+  openwebui:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: openwebui
+    restart: unless-stopped
+    ports:
+      - "3000:8080"
+    volumes:
+      - ./data/openwebui:/app/backend/data
+    environment:
+      - WEBUI_NAME=AI Girl
+      - WEBUI_DESCRIPTION=Русскоязычный голосовой ассистент-девушка
+      # OPENAI API внутри контейнера OpenWebUI, базовый URL для его собственного сервера
+      - OPENAI_API_BASE_URL=http://openwebui:8080/v1
+      - OPENAI_API_KEY=docker
+
+  vosk-ru:
+    image: alphacep/kaldi-ru:latest
+    container_name: vosk-ru
+    restart: unless-stopped
+    ports:
+      - "2700:2700"
+    # volumes:
+    #   - ./stt/vosk-model:/opt/vosk-server/model
+
+  silero-tts:
+    image: twirapp/silero-tts-api-server:latest
+    container_name: silero-tts
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+
+  voice-gateway:
+    build: ./voice-gateway
+    container_name: voice-gateway
+    restart: unless-stopped
+    depends_on:
+      - openwebui
+      - vosk-ru
+      - silero-tts
+    ports:
+      - "8080:8080"
+    environment:
+      - LLM_BASE_URL=http://openwebui:8080/v1/chat/completions
+      - LLM_API_KEY=docker
+      - VOSK_URL=ws://vosk-ru:2700
+      - TTS_URL=http://silero-tts:8000
